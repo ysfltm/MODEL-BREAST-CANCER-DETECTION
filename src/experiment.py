@@ -1,29 +1,5 @@
 # %% [markdown]
 # # Breast cancer classification with an ANN tuned by the Taguchi method
-#
-# **Goal.** Classify 569 breast masses (WDBC dataset, 30 features) as benign or malignant with an
-# artificial neural network, tune it with the Taguchi method, and measure honestly how good it is.
-#
-# **Reference article.** Rahman et al. (2021), *Artificial neural network with Taguchi method for
-# robust classification model to improve classification accuracy of breast cancer*, PeerJ Computer
-# Science 7:e344.
-#
-# **How to run in Google Colab.** `Runtime > Run all`. The data file is downloaded automatically
-# from UCI; to use your own copy, upload `wdbc.data` in the file panel first. No GPU is needed.
-# All packages are preinstalled in Colab.
-#
-# | Part | Content |
-# |---|---|
-# | 1 | Code: data, model, evaluation, Taguchi, baselines, plots |
-# | 2 | Dataset inspection and preprocessing decisions |
-# | 3 | Protocol: a locked test set |
-# | 4 | Iteration 0: ANN in the style of the article |
-# | 5 | Iteration 1: does the number of neurons matter? |
-# | 6 | Iteration 2: Taguchi L18 screening |
-# | 7 | Iteration 3: refinement and confirmation |
-# | 8 | Decision threshold and misclassification cost |
-# | 9 | Final evaluation on the test set |
-# | 10 | Nested cross-validation and comparison with classical models |
 
 # %% [markdown]
 # ## 1. Code
@@ -117,22 +93,11 @@ display(audit.to_frame())
 save_figure(plot_data_overview(X_frame, y_series), "01_data_overview", FIGURES)
 
 # %% [markdown]
-# **Preprocessing decisions**
-#
-# | Step | Needed? | Decision and reason |
-# |---|---|---|
-# | Missing values | No | There are none. The 13 zeros in the concavity features are real: a nucleus with no concave part. All 13 patients are benign, so removing them would discard signal. |
-# | Duplicates | No | No repeated patient or feature row, so no patient can be in both training and test data. |
-# | ID column | **Remove** | It carries no biology and could only be memorised. |
-# | Scaling | **Yes** | Feature maxima differ by a factor of about 140,000. Without scaling, `area` dominates every weighted sum (tested in Iteration 0). The *type* of scaling is a Taguchi factor. |
-# | Outliers | Keep | More than half of malignant patients have an "outlier": extreme nuclei are what cancer looks like. Robust and power scaling are tested as gentler alternatives to deletion. |
-# | Class balance | Stratify only | 63/37 is mild. Stratified splits keep the ratio; SMOTE would invent patients, and the cost of missed cancers is handled by the decision threshold. |
-# | Feature selection | No | Many features are nearly duplicates (radius, perimeter, area), which does not hurt prediction with weight decay. Selection on 569 patients adds one more way to overfit. |
-#
 # ## 3. Protocol: lock the test set
 #
 # 114 patients (20%, stratified) are set aside now and used **once**, in part 9. Every choice below
-# uses the other 455. The article used 70/15/15; cross-validation on 80% uses the scarce data
+# uses the other 455. (The descriptive audit in part 2 did cover all 569 patients, before this split.)
+# The article used 70/15/15; cross-validation on 80% uses the scarce data
 # better than one fixed validation set.
 
 # %%
@@ -190,23 +155,6 @@ print(f"typical replicate std:            {100 * sweep['accuracy_std'].mean():.2
 # eight factors together.
 #
 # ## 6. Iteration 2: Taguchi L18 screening
-#
-# | Control factor | Levels | Why |
-# |---|---|---|
-# | layers | 1, 2 | the article only tests one |
-# | neurons (first layer) | 8, 15, 30 | around the article's 15; the second layer has half as many |
-# | activation | sigmoid, tanh, ReLU | sigmoid is the article's choice |
-# | learning rate | 0.003, 0.01, 0.03 | usually the most sensitive training setting |
-# | batch size | 16, 32, 64 | gradient noise |
-# | dropout | 0, 0.2, 0.4 | regularisation |
-# | weight decay | 0.01, 0.1, 1.0 | regularisation (AdamW) |
-# | scaler | standard, robust, power | the preprocessing question, answered with data |
-#
-# **Noise factors:** 5 data folds x 3 weight seeds = 15 replicates per run, 270 trainings in total.
-#
-# **Response:** smaller-is-better S/N of the validation log-loss. Accuracy on a fold of 91 patients
-# moves in steps of 1.1 points, which is too coarse to separate good networks; the log-loss
-# is continuous. The larger-is-better S/N of the accuracy is reported as a cross-check.
 
 # %%
 study = run_taguchi(X_dev, y_dev, tuning_splits, NOISE_SEEDS)
@@ -226,18 +174,7 @@ print("selected levels:          ", study["settings"])
 print("selected by accuracy S/N: ", accuracy_settings)
 
 # %% [markdown]
-# **Reading the ANOVA.** `contribution` is the share of the S/N variance explained by a factor.
-# Factors below 5% are pooled into the error term. The p-values are only indicative: pooling after
-# seeing the data makes them optimistic, and an L18 mixes two-factor interactions into the main
-# effects. That is why the next step is a confirmation run rather than trust in the table.
-#
 # ## 7. Iteration 3: refinement and confirmation
-#
-# A small L9 explores finer levels of the four numeric factors around the L18 optimum. Then all
-# candidates are compared on **fresh folds and fresh seeds** (3 x 5 folds x 10 seeds).
-#
-# **Rule fixed in advance:** the refined network replaces the L18 optimum only if it has both a
-# better S/N and an accuracy at least as high in the confirmation run.
 
 # %%
 refinement = run_taguchi(
@@ -460,33 +397,7 @@ if RUN_NESTED_CV:
     }
 
 # %% [markdown]
-# ## 11. What the results mean
-#
-# The numbers below come from the stored run. Another CPU or library version can change the last
-# digits.
-#
-# 1. **15 neurons is not special.** Between 10 and 20 neurons the mean accuracy varies by 0.5
-#    points, against a replicate standard deviation of 1.6. Two neurons do as well as fifteen.
-# 2. **Scaling is the decision that matters most.** Without it the network predicts "benign" for
-#    everyone (62.6%).
-# 3. **Taguchi was useful for screening, not for prediction.** The L18 pointed to one wide,
-#    regularised layer and plain standardisation, a choice repeated in all five outer folds. Its
-#    predicted S/N gain (+2.8 dB) was *not* confirmed (-0.6 dB). After the L9 refinement the gain
-#    was +1.3 dB. Five hard malignant patients produce about half of the total loss, so S/N depends
-#    on very few people.
-# 4. **The improvement is small and not statistically proven.** In nested cross-validation the tuned
-#    ANN makes 12 errors in 569 patients (97.9%) against 18 for the article-style ANN (96.8%),
-#    p = 0.07. On the test set both make the same 2 errors.
-# 5. **The ANN is not better than an SVM or logistic regression** (13 and 15 errors, p = 1.0 and
-#    0.38). WDBC is close to linearly separable, which leaves little for a neural network to add.
-# 6. **Nearly all errors are missed cancers** (10 of 12). Lowering the threshold from 0.50 to 0.22
-#    raised the out-of-fold recall from 95.5% to 97.8% for 1 point of accuracy. This matters more
-#    for patients than any architecture choice above.
-#
-# This model is a course project on a 1990s single-hospital dataset. It must not be used for
-# diagnosis.
-#
-# ## 12. Save and reuse the model
+# ## 11. Save and reuse the model
 
 # %%
 save_model(final_model, cost_threshold, RESULTS / "final_model.pt")

@@ -205,6 +205,10 @@ class FittedAnns:
 
     def member_proba(self, X: np.ndarray) -> np.ndarray:
         """Malignancy probabilities of every member, shape ``(K, rows)``."""
+        X = np.asarray(X, dtype=np.float64)
+        if not np.isfinite(X).all():
+            # A NaN probability would fail every "p >= threshold" test and so read as benign.
+            raise ValueError("X contains missing or infinite values.")
         inputs = torch.as_tensor(np.stack([scaler.transform(X) for scaler in self.scalers]))
         with torch.no_grad():
             return torch.sigmoid(self.network(inputs)).numpy()
@@ -230,6 +234,7 @@ def fit_anns(
     order and dropout, so a job's result does not depend on the other jobs.
     """
     torch.set_num_threads(1)
+    X = np.asarray(X, dtype=np.float64)  # _fit_scaler reads the raw bytes as float64
     generators = [torch.Generator().manual_seed(seed) for _, seed in jobs]
     # Stacking needs equal sizes. Fold sizes differ by at most one row, which is left out.
     n_rows = min(len(rows) for rows, _ in jobs)
@@ -739,7 +744,8 @@ def run_taguchi(
 
 
 # %% [section] baselines
-# scikit-learn 1.10 renames LogisticRegression's C to alpha; C still works in every version.
+# scikit-learn 1.10 deprecates LogisticRegression's C in favour of alpha (= 1/C); 1.14 removes it.
+# C is kept because versions before 1.10 need it, and requirements.txt excludes 1.14.
 warnings.filterwarnings("ignore", message="'C' was deprecated", category=FutureWarning)
 
 

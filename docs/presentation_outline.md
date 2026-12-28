@@ -14,7 +14,8 @@
 
 ## 1. Breast cancer classification with a Taguchi-tuned neural network
 
-- Names, course, date
+- Yassine Raddadi, Youssef Litaiem, Dhia Raddaoui, Anas Nafti, Nada Ben Rhouma, Mohamed Jemili
+- Advanced Machine Learning, 28 December 2026
 
 ## 2. A missed cancer and a false alarm do not cost the same
 
@@ -56,7 +57,7 @@
 - S/N = −10 log₁₀(mean(loss²)): rewards a low *and* steady loss
 - **Say:** each run is repeated 15 times under different noise.
 
-## 8. The final model is ten small networks that vote
+## 8. The final model is ten small networks, averaged
 
 - 30 inputs → 30 ReLU neurons → 1 sigmoid output, 961 weights each
 - Dropout 0.5, weight decay 0.3, early stopping

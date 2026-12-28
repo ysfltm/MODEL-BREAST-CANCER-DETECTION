@@ -9,7 +9,9 @@ An artificial neural network that classifies breast masses of the WDBC dataset a
 | Held-out test set (114 patients) | 98.2% | 100% | 95.2% | 0.976 | 0.997 |
 | Nested cross-validation (569 patients) | 97.9% | 99.1% | 95.3% | 0.971 | 0.996 |
 
-> Course project. Not for medical use.
+The two rows measure different things. The test row scores the saved model (`results/final_model.pt`: ReLU, refined with an L9 array). The nested row scores the tuning *procedure*: the L18 study is repeated in each outer fold, without the L9 refinement, and selected tanh every time.
+
+> Course project by Yassine Raddadi, Youssef Litaiem, Dhia Raddaoui, Anas Nafti, Nada Ben Rhouma and Mohamed Jemili for *Advanced Machine Learning*. Not for medical use.
 
 ## Run in Google Colab
 
@@ -72,13 +74,14 @@ Edit the files in `src/`, not the notebook, which is generated from them.
 pip install -r requirements-dev.txt
 python -m pytest                            # unit tests
 ruff check .                                # linter
+python tools/check_shuffled_labels.py       # leakage check on shuffled labels
 python tools/build_notebook.py --execute    # rebuild and run the notebook
 python tools/build_report.py                # rebuild the PDFs in docs/ (needs Edge or Chrome)
 ```
 
 ## Reproducibility
 
-All random steps use fixed seeds (`SEED = 42` for the splits). Repeated runs on the same machine give the same results. Another processor or library version may change the last digits. The stored results were produced with Python 3.12, PyTorch 2.16, NumPy 2.5 and scikit-learn 1.10.
+All random steps use fixed seeds (`SEED = 42` for the splits). Repeated runs on the same machine give the same results. Another processor or library version can change individual trainings: in one re-run a single L18 run differed, which moved the predicted S/N gain from +2.80 to +2.66 dB and some ANOVA p-values. The selected settings, test-set error counts and nested cross-validation errors were unchanged. The stored results were produced with Python 3.12, PyTorch 2.16, NumPy 2.5 and scikit-learn 1.10.
 
 ## References
 

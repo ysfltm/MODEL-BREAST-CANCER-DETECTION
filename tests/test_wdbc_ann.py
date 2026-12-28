@@ -131,6 +131,25 @@ def test_scaler_is_fitted_on_gradient_update_rows_only(data):
     assert wa.fit_ensemble(X, y, cfg, range(1)).scalers[0].n_samples_seen_ == len(X) - n_stop
 
 
+def test_integer_and_float32_features_train_like_float64(data):
+    X, y = np.round(data[0].to_numpy() * 1000), data[1].to_numpy()
+    cfg = replace(QUICK, scaler="standard")
+    expected = wa.fit_ensemble(X, y, cfg, range(1)).predict_proba(X)
+    for dtype in (np.int64, np.float32):
+        converted = X.astype(dtype)
+        np.testing.assert_array_equal(converted, X)
+        model = wa.fit_ensemble(converted, y, cfg, range(1))
+        np.testing.assert_array_equal(model.predict_proba(converted), expected)
+
+
+def test_prediction_rejects_missing_values(data):
+    X, y = data[0].to_numpy().copy(), data[1].to_numpy()
+    model = wa.fit_ensemble(X, y, QUICK, range(1))
+    X[0, 0] = np.nan
+    with pytest.raises(ValueError, match="missing"):
+        model.predict_proba(X[:1])
+
+
 def test_folds_are_disjoint_and_cover_everyone_once_per_repeat(data):
     y = data[1].to_numpy()
     splits = wa.make_splits(y, 5, [1, 2])

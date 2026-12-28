@@ -1,6 +1,6 @@
 # Breast cancer classification with an artificial neural network tuned by the Taguchi method
 
-**Project report** · Authors: *[student names]* · Course: *[course name]* · Date: *[date]*
+**Project report** · Authors: Yassine Raddadi, Youssef Litaiem, Dhia Raddaoui, Anas Nafti, Nada Ben Rhouma, Mohamed Jemili · Course: Advanced Machine Learning · Date: 28 December 2026
 
 ## Abstract
 
@@ -150,7 +150,8 @@ It increases when the average improves and when the spread shrinks. The response
 - Early stopping uses its own 15% of each training fold, never the fold that is scored.
 - Confirmation uses folds and seeds that tuning never saw.
 - The threshold is chosen on out-of-fold development predictions.
-- As a sanity check, the pipeline was run on shuffled labels with shortened training. Test AUC fell to 0.54, close to chance.
+- As a sanity check, the final configuration was trained on shuffled development labels (`tools/check_shuffled_labels.py`). Over 50 shuffles the test AUC averaged 0.48 (standard deviation 0.18), which is chance level, against 0.997 with the true labels.
+- One caveat: the descriptive audit (section 3, Figure 1) covered all 569 patients before the split. No model was fitted or compared on the test patients at that stage.
 
 ## 5. Implementation
 
@@ -167,7 +168,7 @@ It increases when the average improves and when the spread shrinks. The response
 
 **Code health.** The tests check, among other things, that the L18 is orthogonal, that the article's Table 1 is not, that stacked training gives the same weights as an ordinary PyTorch loop, that scalers never see early-stopping rows, that folds do not overlap, and that a saved model gives identical predictions. The code passes the `ruff` linter.
 
-**Reproducibility.** Every random step has a fixed seed, and calculations use 64-bit numbers on one thread. Two complete runs on the same machine agreed to six decimals on all stored metrics. Another processor or library version may change the last digits.
+**Reproducibility.** Every random step has a fixed seed, and calculations use 64-bit numbers on one thread. Two complete runs on the same machine agreed to six decimals on all stored metrics. Another processor or library version can change individual trainings: in one re-run a single L18 run differed, which moved the predicted S/N gain from +2.80 to +2.66 dB, the p-value of the number of layers from 0.006 to 0.012 and the share of weight decay from 6.7% to 5.2%. The selected settings, the test-set error counts and the 12 nested cross-validation errors were unchanged.
 
 ## 6. Experimental protocol
 
@@ -226,7 +227,7 @@ Two further observations keep this in proportion. All 18 runs have accuracies be
 
 ### 7.4 Iteration 3: refinement and confirmation
 
-The L9 kept 30 neurons and moved to a learning rate of 0.005, dropout of 0.5 and weight decay of 0.3.
+The L9 kept 30 neurons and moved to a learning rate of 0.005, dropout of 0.5 and weight decay of 0.3. All three are at the edge of the refined range, so better values may lie outside it; we did not extend the search.
 
 | Confirmation run (new folds, new seeds) | Accuracy, single | Accuracy, ensemble | Log-loss, ensemble | S/N gain, single |
 |---|---|---|---|---|
@@ -252,7 +253,7 @@ Compared with the article-style ensemble, the final ensemble gains 0.9 points of
 | 5 or 10 false alarms | 0.22 | 96.8% | 97.8% | 96.1% |
 | 20 false alarms | 0.15 | 95.8% | 98.0% | 94.5% |
 
-Maximising accuracy treats both errors as equal, which is not the clinical reality. Moving the threshold to 0.22 costs about one point of accuracy and removes about half of the missed cancers. The ratio of ten is our assumption. In practice, clinicians should set it.
+Maximising accuracy treats both errors as equal, which is not the clinical reality. Moving the threshold to 0.22 costs about one point of accuracy and removes about half of the missed cancers in these out-of-fold predictions. The threshold was chosen on the same predictions, so this gain is somewhat optimistic; on the test set it found one of the two missed cancers (section 7.6). The ratio of ten is our assumption. In practice, clinicians should set it.
 
 ### 7.6 Test set
 
@@ -281,7 +282,7 @@ The 95% intervals are wide: accuracy 93.8 to 99.5%, recall 84.2 to 98.7%, precis
 
 ### 7.7 Nested cross-validation
 
-Every patient is predicted once by a model that was tuned and trained without them.
+Every patient is predicted once by a model that was tuned and trained without them. This evaluates the L18 tuning procedure, not the saved final model: the L9 refinement is skipped, and each outer fold selects its own settings.
 
 | Model | Accuracy (mean ± SD) | Precision | Recall | F1 | ROC-AUC | Errors (FP + FN) | p vs. tuned ANN |
 |---|---|---|---|---|---|---|---|
@@ -291,7 +292,7 @@ Every patient is predicted once by a model that was tuned and trained without th
 | Article-style ANN | 96.8 ± 1.8% | 97.8% | 93.9% | 0.956 | 0.995 | 18 (5 + 13) | 0.07 |
 | Random forest | 95.6 ± 1.8% | 95.1% | 93.4% | 0.940 | 0.989 | 25 (11 + 14) | 0.015 |
 
-- **The best single estimate of performance is 97.9%** (95% interval 96.4 to 98.8%), because it uses all patients. The test-set figure is consistent with it.
+- **The best single estimate of the performance of our approach is 97.9%** (95% interval 96.4 to 98.8%), because it uses all patients. The test-set figure is consistent with it.
 - **The tuned ANN improves on the article-style ANN** by 6 patients. With p = 0.07, this is suggestive and not conclusive.
 - **It does not beat the SVM or logistic regression.** The random forest is the only model that is clearly worse, before any correction for multiple comparisons.
 - **The Taguchi selection is stable where it matters.** All five outer folds chose one layer, 30 neurons, tanh and standard scaling. Learning rate, batch size, dropout and weight decay varied, which agrees with their small effects.

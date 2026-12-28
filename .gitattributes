@@ -1,0 +1,2 @@
+# Keep the dataset byte-identical to the UCI original (its SHA-256 is checked on load)
+data/wdbc.data -text

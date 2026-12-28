@@ -72,7 +72,7 @@ The article-style network uses min-max scaling to [-1, 1], which is MATLAB's def
 
 If a model is judged on patients that influenced it, the score is too good. So each decision uses separate patients.
 
-1. **Test set: 114 patients (20%).** Locked away first. Used once, at the very end.
+1. **Test set: 114 patients (20%).** Locked away before any modelling. Used once, at the very end. (The descriptive data audit looked at all 569 patients before this split.)
 2. **Development set: 455 patients (80%).** Used for every choice.
 3. Inside development, **5-fold cross-validation**: train on 4 parts, score on the 5th, and rotate.
 4. Inside each training part, **15% is held back** to decide when to stop training. The other 85% updates the weights.
@@ -263,9 +263,10 @@ What you may not claim: that it is ready for patients. The data are small, old a
 | `breast_cancer_ann_taguchi.ipynb` | Everything in one notebook for Colab |
 | `src/wdbc_ann.py` | The functions: data, network, training, Taguchi, metrics, plots |
 | `src/experiment.py` | Runs the steps of section 10 in order |
-| `tests/` | 22 automatic checks, for example that the arrays are orthogonal and that no leakage occurs through the scaler |
+| `tests/` | 24 automatic checks, for example that the arrays are orthogonal and that no leakage occurs through the scaler |
 | `tools/build_notebook.py` | Creates the notebook from the two source files |
 | `tools/build_report.py` | Creates the PDF files |
+| `tools/check_shuffled_labels.py` | Leakage check: with shuffled labels, performance must fall to chance |
 | `results/` | Figures, all numbers (`metrics.json`) and the saved model |
 
 To run in Colab: upload the notebook, then choose **Runtime > Run all**.
@@ -276,7 +277,7 @@ To run in Colab: upload the notebook, then choose **Runtime > Run all**.
 
 **Why ReLU?** It had the best average in the L18, but the effect was small. Tanh did about as well and was chosen in all five nested folds.
 
-**Why dropout 0.5?** Stronger regularisation gave slightly better S/N, and the refinement selected 0.5 from 0.3, 0.4 and 0.5. It is the highest value we tried, so a higher one was not tested.
+**Why dropout 0.5?** Stronger regularisation gave slightly better S/N, and the refinement selected 0.5 from 0.3, 0.4 and 0.5. It is the highest value we tried, so a higher one was not tested. The same holds for weight decay (0.3, the highest in the refinement) and the learning rate (0.005, the lowest).
 
 **Why is your score below the article's 98.8%?** The uncertainty ranges overlap widely, and our test set played no part in choosing the model.
 
